@@ -1,0 +1,18 @@
+{
+  "_comment": "path -> caso E2E JVM. tools/release/gate.sh jvm lo usa con git diff --name-only.",
+  "_version": 1,
+  "app/src/main/java/com/gastosapp/ui/MainActivity.kt": ["SmokeTest", "FeedbackEverywhereE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/settings/FeedbackDialog.kt": ["FeedbackEverywhereE2eTest", "ShareReceiptFeedbackE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/settings/SettingsScreen.kt": ["FeedbackEverywhereE2eTest", "SavingsAndSettingsE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/settings/SettingsViewModel.kt": ["FeedbackEverywhereE2eTest", "SavingsAndSettingsE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/home/HomeScreen.kt": ["ManualTransactionE2eTest", "FeedbackEverywhereE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/home/HomeViewModel.kt": ["ManualTransactionE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/analytics/AnalyticsScreen.kt": ["ManualTransactionE2eTest", "SmokeTest"],
+  "app/src/main/java/com/gastosapp/ui/analytics/AnalyticsViewModel.kt": ["ManualTransactionE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/savings/SavingsScreen.kt": ["SavingsAndSettingsE2eTest", "SmokeTest"],
+  "app/src/main/java/com/gastosapp/ui/savings/SavingsViewModel.kt": ["SavingsAndSettingsE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/components/TransactionEditorSheet.kt": ["ManualTransactionE2eTest", "FeedbackEverywhereE2eTest", "ShareReceiptFeedbackE2eTest"],
+  "app/src/main/java/com/gastosapp/ui/share/ShareReceiptActivity.kt": ["ShareReceiptFeedbackE2eTest"],
+  "app/src/main/java/com/gastosapp/data/feedback/": ["FeedbackEverywhereE2eTest", "ShareReceiptFeedbackE2eTest"],
+  "app/src/main/java/com/gastosapp/data/": ["ManualTransactionE2eTest", "SavingsAndSettingsE2eTest", "SmokeTest"]
+}

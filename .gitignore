@@ -15,4 +15,5 @@ keystore-credentials.txt
 *.apk
 *.aab
 local/
+tools/release/gate-runs.log
 

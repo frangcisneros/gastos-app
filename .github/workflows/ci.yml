@@ -24,12 +24,18 @@ jobs:
       - name: Run unit tests and debug build
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
-      - name: Verify no INTERNET permission in debug manifest
+      - name: Verify allowed permissions in debug APK
         run: |
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
           PERMS=$("$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk)
           echo "$PERMS"
-          if echo "$PERMS" | grep -qE "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)"; then
-            echo "ERROR: Network permission found in APK!"
+          if echo "$PERMS" | grep -q "android\.permission\.ACCESS_NETWORK_STATE"; then
+            echo "ERROR: ACCESS_NETWORK_STATE permission found in APK!"
+            exit 1
+          fi
+          UNEXPECTED=$(echo "$PERMS" | grep "^uses-permission:" | grep -vE "name='(android\.permission\.INTERNET|com\.gastosapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'" || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "ERROR: Unexpected permissions found in APK:"
+            echo "$UNEXPECTED"
             exit 1
           fi

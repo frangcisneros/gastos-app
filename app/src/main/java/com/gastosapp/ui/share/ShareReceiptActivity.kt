@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import com.gastosapp.GastosApplication
@@ -40,6 +41,8 @@ import com.gastosapp.parser.MoneyParser
 import com.gastosapp.parser.ReceiptParserEngine
 import com.gastosapp.ui.components.TransactionDraft
 import com.gastosapp.ui.components.TransactionEditorContent
+import com.gastosapp.ui.settings.FeedbackDialog
+import com.gastosapp.ui.settings.feedbackOutcomeMessage
 import com.gastosapp.ui.theme.GastosAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -101,14 +104,20 @@ private sealed interface ShareLoadState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareReceiptScreen(
+internal fun ShareReceiptScreen(
     uri: Uri,
     mimeType: String?,
     container: com.gastosapp.data.AppContainer,
     onFinished: (saved: Boolean) -> Unit,
+    extractText: suspend (Uri, String?) -> String = { targetUri, hint ->
+        container.receiptTextExtractor.extractText(targetUri, hint)
+    },
 ) {
     var loadState by remember { mutableStateOf<ShareLoadState>(ShareLoadState.Loading) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var isSendingFeedback by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(uri) {
         val categories = container.repository.getCategories()
@@ -116,7 +125,7 @@ private fun ShareReceiptScreen(
         val settings = container.preferences.settings.first()
 
         val extractionResult = runCatching {
-            container.receiptTextExtractor.extractText(uri, mimeType)
+            extractText(uri, mimeType)
         }
 
         val rawText = extractionResult.getOrNull().orEmpty()
@@ -202,6 +211,7 @@ private fun ShareReceiptScreen(
                             conceptHistory = current.conceptHistory,
                             duplicateExisting = current.duplicateExisting,
                             autoFocusAmount = current.draft.amountInput.isEmpty(),
+                            onOpenFeedback = { showFeedbackDialog = true },
                             onCancel = { onFinished(false) },
                             onSave = { updatedDraft, allowDup ->
                                 val cents = MoneyParser.parseUserInputToCents(updatedDraft.amountInput) ?: return@TransactionEditorContent
@@ -232,5 +242,31 @@ private fun ShareReceiptScreen(
                 }
             }
         }
+    }
+
+    if (showFeedbackDialog) {
+        FeedbackDialog(
+            isConfigured = container.feedbackRepository.isConfigured,
+            isSending = isSendingFeedback,
+            onDismiss = { showFeedbackDialog = false },
+            onSubmit = { kind, title, message, contact, includeDeviceInfo ->
+                isSendingFeedback = true
+                try {
+                    val outcome = container.feedbackRepository.submitFeedback(
+                        kind = kind,
+                        title = title,
+                        message = message,
+                        contact = contact,
+                        includeDeviceInfo = includeDeviceInfo,
+                    )
+                    feedbackOutcomeMessage(outcome)?.let { msg ->
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    }
+                    outcome
+                } finally {
+                    isSendingFeedback = false
+                }
+            },
+        )
     }
 }

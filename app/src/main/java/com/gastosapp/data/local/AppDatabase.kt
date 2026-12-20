@@ -52,28 +52,40 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addCallback(object : Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        db.beginTransaction()
-                        try {
-                            for (cat in defaultCategories()) {
-                                val cv = ContentValues().apply {
-                                    put("name", cat.name)
-                                    put("flowKind", cat.flowKind)
-                                    put("isDefaultFixed", if (cat.isDefaultFixed) 1 else 0)
-                                    put("sortOrder", cat.sortOrder)
-                                }
-                                db.insert("categories", SQLiteDatabase.CONFLICT_IGNORE, cv)
-                            }
-                            db.setTransactionSuccessful()
-                        } finally {
-                            db.endTransaction()
-                        }
-                    }
-                })
+                .addCallback(seedCategoriesCallback())
                 // Never use fallbackToDestructiveMigration() so Obtainium updates never wipe user history.
                 .build()
+        }
+
+        fun buildInMemory(context: Context): AppDatabase {
+            return Room.inMemoryDatabaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+            )
+                .allowMainThreadQueries()
+                .addCallback(seedCategoriesCallback())
+                .build()
+        }
+
+        private fun seedCategoriesCallback(): Callback = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                super.onCreate(db)
+                db.beginTransaction()
+                try {
+                    for (cat in defaultCategories()) {
+                        val cv = ContentValues().apply {
+                            put("name", cat.name)
+                            put("flowKind", cat.flowKind)
+                            put("isDefaultFixed", if (cat.isDefaultFixed) 1 else 0)
+                            put("sortOrder", cat.sortOrder)
+                        }
+                        db.insert("categories", SQLiteDatabase.CONFLICT_IGNORE, cv)
+                    }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
         }
     }
 }

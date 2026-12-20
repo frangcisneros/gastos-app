@@ -1,7 +1,7 @@
 # GastosApp
 
 Aplicación Android personal de gestión de gastos, ingresos y ahorros pensada para el uso cotidiano en Argentina.  
-**100% offline-first**, sin servidores externos, sin APIs pagas y **sin permiso de Internet** en el sistema operativo.
+**Offline-first**: tus datos financieros viven 100% en tu dispositivo, sin servidores externos de tracking ni llamadas de red en segundo plano. El permiso de Internet se usa únicamente cuando tocás **Enviar feedback**.
 
 ## Características del MVP (v0.1)
 
@@ -17,12 +17,13 @@ Aplicación Android personal de gestión de gastos, ingresos y ahorros pensada p
 - **Ahorros unificados:** Cuentas en ARS y USD con vista separada o consolidada usando cotización manual offline.
 - **Análisis y proyección mensual:** Balance mensual, desglose por categoría/concepto y proyección de cierre de mes (gastos fijos + variables ponderando los últimos 2 meses).
 - **Backup JSON:** Exportación e importación local vía Storage Access Framework (SAF).
+- **Feedback automático a GitHub Issues:** Desde el botón **Feedback** disponible en todas las pantallas (y en la gestión de reportes pendientes en *Ajustes → Feedback y reportes*), podés enviar bugs o ideas que crean un Issue en GitHub automáticamente; si estás sin conexión, el reporte se guarda localmente para reintentar más tarde.
 
 ## Privacidad y Seguridad
 
-- No solicita ni almacena credenciales bancarias.
-- `AndroidManifest.xml` elimina explícitamente `android.permission.INTERNET` y `android.permission.ACCESS_NETWORK_STATE` mediante `tools:node="remove"`.
-- El pipeline de CI/Release verifica con `aapt2 dump permissions` que el APK final no tenga permisos de red.
+- No solicita ni almacena credenciales bancarias ni envía datos financieros (movimientos, CUIT o ahorros).
+- `AndroidManifest.xml` habilita únicamente `android.permission.INTERNET` para el envío explícito de feedback y bloquea `android.permission.ACCESS_NETWORK_STATE` con `tools:node="remove"`.
+- El pipeline de CI/Release verifica con `aapt2 dump permissions` que el APK final contenga únicamente los permisos esperados.
 
 ## Arquitectura
 
@@ -64,3 +65,12 @@ Para que Obtainium pueda actualizar de una versión a otra sin desinstalar la ap
 - `SIGNING_KEY_ALIAS`: alias de la clave dentro del keystore.
 - `SIGNING_STORE_PASSWORD`: contraseña del keystore.
 - `SIGNING_KEY_PASSWORD`: contraseña de la clave.
+
+## Feedback automático → GitHub Issues
+
+La app envía reportes vía HTTP POST a un proxy gratuito en Cloudflare Workers (`feedback-worker/`), que valida el payload y crea el Issue en `frangcisneros/gastos-app` sin incluir ningún token de GitHub dentro del APK. Consultá [feedback-worker/README.md](feedback-worker/README.md) para desplegarlo.
+
+Secrets opcionales en GitHub Actions para compilar releases con feedback habilitado:
+
+- `FEEDBACK_ENDPOINT`: URL pública del Worker (ej. `https://gastos-app-feedback.<tu-subdominio>.workers.dev/feedback`).
+- `FEEDBACK_TOKEN`: token compartido opcional (`APP_FEEDBACK_TOKEN` en el Worker).

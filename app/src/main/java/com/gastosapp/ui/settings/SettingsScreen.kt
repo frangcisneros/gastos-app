@@ -12,11 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -33,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gastosapp.BuildConfig
+import com.gastosapp.data.feedback.FeedbackKind
 import com.gastosapp.parser.CuitNormalizer
 import com.gastosapp.parser.MoneyParser
 import java.time.LocalDate
@@ -43,6 +50,7 @@ import java.time.LocalDate
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    onOpenFeedback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,14 +84,6 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text(
-                text = "Ajustes",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
         if (!state.statusMessage.isNullOrBlank()) {
             item {
                 Card(
@@ -239,6 +239,99 @@ fun SettingsScreen(
         }
 
         item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Feedback y reportes",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Creá un issue en GitHub al instante. Si estás sin conexión, se guarda localmente para reenviarlo después; nunca se envían datos financieros.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = onOpenFeedback,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Enviar feedback")
+                        }
+                        if (state.pendingFeedback.isNotEmpty()) {
+                            OutlinedButton(
+                                enabled = !state.isSendingFeedback,
+                                onClick = viewModel::retryPendingFeedback,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(if (state.isSendingFeedback) "Reintentando…" else "Reintentar envío")
+                            }
+                        }
+                    }
+
+                    if (state.pendingFeedback.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(
+                            text = "Pendientes de envío (${state.pendingFeedback.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        state.pendingFeedback.forEach { pending ->
+                            val kindLabel = FeedbackKind.fromApiValue(pending.kind).labelEs
+                            val preview = pending.title.ifBlank { pending.message }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                ) {
+                                    Text(
+                                        text = "[$kindLabel] $preview",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (!pending.lastError.isNullOrBlank()) {
+                                        Text(
+                                            text = pending.lastError,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    enabled = !state.isSendingFeedback,
+                                    onClick = { viewModel.deletePendingFeedback(pending.id) },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Eliminar reporte pendiente",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,7 +408,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "100% offline-first · Sin permiso de Internet",
+                        text = "Offline-first · Solo usa Internet al enviar feedback",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

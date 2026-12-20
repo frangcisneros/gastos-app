@@ -29,6 +29,22 @@ android {
         versionName = versionNameValue
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val localProps = Properties().apply {
+            val file = rootProject.file("local.properties")
+            if (file.exists()) file.inputStream().use { load(it) }
+        }
+        fun resolveBuildConfigString(propKey: String, envKey: String): String {
+            val raw = providers.gradleProperty(propKey).orNull
+                ?: localProps.getProperty(propKey)
+                ?: System.getenv(envKey)
+                ?: ""
+            return raw.trim()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+        }
+        buildConfigField("String", "FEEDBACK_ENDPOINT", "\"${resolveBuildConfigString("feedbackEndpoint", "FEEDBACK_ENDPOINT")}\"")
+        buildConfigField("String", "FEEDBACK_TOKEN", "\"${resolveBuildConfigString("feedbackToken", "FEEDBACK_TOKEN")}\"")
     }
 
     val keystoreProps = Properties().apply {
@@ -76,6 +92,13 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -120,4 +143,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

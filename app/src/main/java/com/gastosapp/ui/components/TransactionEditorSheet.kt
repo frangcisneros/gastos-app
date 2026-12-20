@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gastosapp.data.local.CategoryEntity
 import com.gastosapp.data.local.TransactionEntity
@@ -57,6 +58,7 @@ import com.gastosapp.parser.CuitNormalizer
 import com.gastosapp.parser.CurrencyCode
 import com.gastosapp.parser.MoneyParser
 import com.gastosapp.parser.SpanishDateParser
+import com.gastosapp.ui.settings.FeedbackActionButton
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -87,6 +89,7 @@ fun TransactionEditorContent(
     duplicateExisting: TransactionEntity? = null,
     autoFocusAmount: Boolean = false,
     showDeleteButton: Boolean = false,
+    onOpenFeedback: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onCancel: () -> Unit,
     onSave: (TransactionDraft, Boolean) -> Unit,
@@ -150,7 +153,11 @@ fun TransactionEditorContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+            ) {
                 Text(
                     text = when {
                         draft.id > 0L -> "Editar movimiento"
@@ -159,6 +166,8 @@ fun TransactionEditorContent(
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = dateFormatted,
@@ -166,13 +175,24 @@ fun TransactionEditorContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (showDeleteButton && onDelete != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Eliminar",
-                        tint = MaterialTheme.colorScheme.error,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (onOpenFeedback != null) {
+                    FeedbackActionButton(
+                        onClick = onOpenFeedback,
+                        compact = true,
                     )
+                }
+                if (showDeleteButton && onDelete != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar",
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }

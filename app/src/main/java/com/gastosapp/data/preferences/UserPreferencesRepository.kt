@@ -20,7 +20,9 @@ data class UserSettings(
     val savingsDisplayMode: SavingsDisplayMode = SavingsDisplayMode.SEPARATE,
 )
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
+
+    constructor(context: Context) : this(context.dataStore)
 
     private object Keys {
         val OWN_CUIT = stringPreferencesKey("own_cuit")
@@ -28,7 +30,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SAVINGS_DISPLAY_MODE = stringPreferencesKey("savings_display_mode")
     }
 
-    val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+    val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
         val mode = prefs[Keys.SAVINGS_DISPLAY_MODE]?.let { raw ->
             runCatching { SavingsDisplayMode.valueOf(raw) }.getOrNull()
         } ?: SavingsDisplayMode.SEPARATE
@@ -42,20 +44,20 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setOwnCuit(rawCuit: String) {
         val normalized = CuitNormalizer.normalize(rawCuit) ?: rawCuit.filter { it.isDigit() }
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[Keys.OWN_CUIT] = normalized
         }
     }
 
     suspend fun setUsdExchangeRateCents(rateCents: Long) {
         val safeRate = rateCents.coerceAtLeast(100L)
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[Keys.USD_RATE_CENTS] = safeRate
         }
     }
 
     suspend fun setSavingsDisplayMode(mode: SavingsDisplayMode) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[Keys.SAVINGS_DISPLAY_MODE] = mode.name
         }
     }

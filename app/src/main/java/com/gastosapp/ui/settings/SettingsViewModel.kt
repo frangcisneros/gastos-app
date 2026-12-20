@@ -6,6 +6,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.gastosapp.data.GastosRepository
 import com.gastosapp.data.backup.BackupManager
+import com.gastosapp.data.feedback.FeedbackKind
+import com.gastosapp.data.feedback.FeedbackRepository
+import com.gastosapp.data.feedback.FeedbackSubmitOutcome
+import com.gastosapp.data.feedback.PendingFeedback
 import com.gastosapp.data.local.CategoryEntity
 import com.gastosapp.data.preferences.UserPreferencesRepository
 import com.gastosapp.data.preferences.UserSettings
@@ -20,30 +24,40 @@ data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val categories: List<CategoryEntity> = emptyList(),
     val statusMessage: String? = null,
+    val pendingFeedback: List<PendingFeedback> = emptyList(),
+    val isFeedbackConfigured: Boolean = false,
+    val isSendingFeedback: Boolean = false,
 )
 
 class SettingsViewModel(
     private val repository: GastosRepository,
     private val preferences: UserPreferencesRepository,
     private val backupManager: BackupManager,
+    private val feedbackRepository: FeedbackRepository,
 ) : ViewModel() {
 
     private val statusMessageFlow = MutableStateFlow<String?>(null)
+    private val isSendingFeedbackFlow = MutableStateFlow(false)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferences.settings,
         repository.observeCategories(),
         statusMessageFlow,
-    ) { settings, categories, message ->
+        feedbackRepository.pendingFeedback,
+        isSendingFeedbackFlow,
+    ) { settings, categories, message, pendingFeedback, isSendingFeedback ->
         SettingsUiState(
             settings = settings,
             categories = categories,
             statusMessage = message,
+            pendingFeedback = pendingFeedback,
+            isFeedbackConfigured = feedbackRepository.isConfigured,
+            isSendingFeedback = isSendingFeedback,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState(),
+        initialValue = SettingsUiState(isFeedbackConfigured = feedbackRepository.isConfigured),
     )
 
     fun saveOwnCuit(rawCuit: String) {
@@ -102,14 +116,71 @@ class SettingsViewModel(
         statusMessageFlow.value = null
     }
 
+    suspend fun submitFeedback(
+        kind: FeedbackKind,
+        title: String,
+        message: String,
+        contact: String,
+        includeDeviceInfo: Boolean,
+    ): FeedbackSubmitOutcome {
+        isSendingFeedbackFlow.value = true
+        return try {
+            feedbackRepository.submitFeedback(
+                kind = kind,
+                title = title,
+                message = message,
+                contact = contact,
+                includeDeviceInfo = includeDeviceInfo,
+            )
+        } finally {
+            isSendingFeedbackFlow.value = false
+        }
+    }
+
+    fun retryPendingFeedback() {
+        if (isSendingFeedbackFlow.value) return
+        viewModelScope.launch {
+            isSendingFeedbackFlow.value = true
+            try {
+                val summary = feedbackRepository.retryPending()
+                statusMessageFlow.value = when {
+                    summary.sentCount > 0 && summary.remainingCount == 0 -> {
+                        if (summary.sentCount == 1) {
+                            val suffix = summary.lastIssueNumber?.let { " (#$it)" }.orEmpty()
+                            "Feedback pendiente enviado$suffix"
+                        } else {
+                            "Se enviaron ${summary.sentCount} reportes pendientes"
+                        }
+                    }
+                    summary.sentCount > 0 -> {
+                        "Se enviaron ${summary.sentCount}; quedan ${summary.remainingCount} pendientes"
+                    }
+                    summary.remainingCount > 0 -> {
+                        "No se pudo enviar (${summary.lastError ?: "sin conexión"})"
+                    }
+                    else -> "No hay reportes pendientes"
+                }
+            } finally {
+                isSendingFeedbackFlow.value = false
+            }
+        }
+    }
+
+    fun deletePendingFeedback(id: String) {
+        viewModelScope.launch {
+            feedbackRepository.deletePending(id)
+        }
+    }
+
     class Factory(
         private val repository: GastosRepository,
         private val preferences: UserPreferencesRepository,
         private val backupManager: BackupManager,
+        private val feedbackRepository: FeedbackRepository,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, preferences, backupManager) as T
+            return SettingsViewModel(repository, preferences, backupManager, feedbackRepository) as T
         }
     }
 }

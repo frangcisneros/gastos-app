@@ -16,6 +16,10 @@
 -keepclassmembers class com.gastosapp.data.backup.** {
     *** Companion;
 }
+-keep,includedescriptorclasses class com.gastosapp.data.feedback.**$$serializer { *; }
+-keepclassmembers class com.gastosapp.data.feedback.** {
+    *** Companion;
+}
 
 # ML Kit Text Recognition
 -keep class com.google.mlkit.** { *; }

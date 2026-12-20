@@ -54,15 +54,24 @@ jobs:
           EOF
 
       - name: Build signed release APK
-        run: ./gradlew assembleRelease -PversionNameOverride=${{ steps.version.outputs.version }} --no-daemon
+        env:
+          FEEDBACK_ENDPOINT: ${{ secrets.FEEDBACK_ENDPOINT }}
+          FEEDBACK_TOKEN: ${{ secrets.FEEDBACK_TOKEN }}
+        run: ./gradlew assembleRelease -PversionNameOverride=${{ steps.version.outputs.version }} -PfeedbackEndpoint="$FEEDBACK_ENDPOINT" -PfeedbackToken="$FEEDBACK_TOKEN" --no-daemon
 
-      - name: Verify zero network permissions in release APK
+      - name: Verify allowed permissions in release APK
         run: |
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
           PERMS=$("$AAPT2" dump permissions app/build/outputs/apk/release/app-release.apk)
           echo "$PERMS"
-          if echo "$PERMS" | grep -qE "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)"; then
-            echo "ERROR: Network permission found in release APK!"
+          if echo "$PERMS" | grep -q "android\.permission\.ACCESS_NETWORK_STATE"; then
+            echo "ERROR: ACCESS_NETWORK_STATE permission found in release APK!"
+            exit 1
+          fi
+          UNEXPECTED=$(echo "$PERMS" | grep "^uses-permission:" | grep -vE "name='(android\.permission\.INTERNET|com\.gastosapp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'" || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "ERROR: Unexpected permissions found in release APK:"
+            echo "$UNEXPECTED"
             exit 1
           fi
 
